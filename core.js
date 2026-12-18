@@ -208,7 +208,7 @@
   const VERDICT = {
     brilliant: ["Brilliant!", "Wow. Brilliant.", "That's a brilliant move."],
     great: ["Great find.", "Great move, and the only one that works here.", "Nice. That was the only good move."],
-    best: ["Best move.", "Spot on.", "Exactly right.", "That's the top engine move."],
+    best: ["Best move.", "Spot on.", "Exactly right.", "That's the best move here."],
     excellent: ["Excellent.", "Very strong.", "Nearly perfect."],
     good: ["Solid move.", "That's fine.", "Reasonable."],
     forced: ["Only legal move."],

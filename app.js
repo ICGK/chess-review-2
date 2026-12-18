@@ -14,7 +14,7 @@ const BOARDS = {
 };
 const AVA_BG = ["#2f6bff", "#e2633a", "#26a17b", "#7a5af5"];
 const AVA_PC = ["wn", "wq", "wk", "wr"];
-const DEF = { name: "Coach", ava: 0, avatar: "", voice: "", rate: 1.05, auto: true, arrows: true, sound: true, pieces: "staunty", board: "wood", depth: 16, me: "" };
+const DEF = { name: "Coach", ava: 0, avatar: "", voice: "", rate: 1.05, vol: 1, auto: true, arrows: true, sound: true, pieces: "staunty", board: "wood", depth: 16, me: "" };
 let S = { ...DEF };
 try { Object.assign(S, JSON.parse(localStorage.getItem("gr2") || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem("gr2", JSON.stringify(S)); } catch (e) {} };
@@ -45,7 +45,11 @@ function avatarStyle(el) {
 
 // ---------- sounds ----------
 let ac = null;
-function actx() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } return ac; }
+let master = null;
+function actx() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = S.vol; master.connect(ac.destination); } catch (e) { ac = null; } }
+  return ac;
+}
 function knock(t0, { f = 1800, q = 1.4, g = .55, body = 150, dur = .05 } = {}) {
   const a = actx(); if (!a) return;
   const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
@@ -53,17 +57,17 @@ function knock(t0, { f = 1800, q = 1.4, g = .55, body = 150, dur = .05 } = {}) {
   const src = a.createBufferSource(); src.buffer = buf;
   const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = q;
   const gn = a.createGain(); gn.gain.value = g;
-  src.connect(bp).connect(gn).connect(a.destination); src.start(t0);
+  src.connect(bp).connect(gn).connect(master); src.start(t0);
   const o = a.createOscillator(), og = a.createGain();
   o.frequency.setValueAtTime(body, t0); o.frequency.exponentialRampToValueAtTime(body * .6, t0 + .09);
   og.gain.setValueAtTime(g * .7, t0); og.gain.exponentialRampToValueAtTime(.001, t0 + .1);
-  o.connect(og).connect(a.destination); o.start(t0); o.stop(t0 + .12);
+  o.connect(og).connect(master); o.start(t0); o.stop(t0 + .12);
 }
 function ping(t0, f, g = .12, dur = .18) {
   const a = actx(); if (!a) return;
   const o = a.createOscillator(), og = a.createGain(); o.type = "sine"; o.frequency.value = f;
   og.gain.setValueAtTime(0, t0); og.gain.linearRampToValueAtTime(g, t0 + .01); og.gain.exponentialRampToValueAtTime(.001, t0 + dur);
-  o.connect(og).connect(a.destination); o.start(t0); o.stop(t0 + dur + .02);
+  o.connect(og).connect(master); o.start(t0); o.stop(t0 + dur + .02);
 }
 function sound(m, end) {
   if (!S.sound || !m) return;
@@ -105,7 +109,7 @@ function speak(text) {
   const u = new SpeechSynthesisUtterance(text);
   const v = voices().find(x => "web:" + x.name === S.voice) || voices()[0];
   if (v) u.voice = v;
-  u.rate = S.rate; u.onend = off; u.onerror = off;
+  u.rate = S.rate; u.volume = S.vol; u.onend = off; u.onerror = off;
   speechSynthesis.speak(u);
 }
 function stopSpeech() { try { tts && tts.stop(); } catch (e) {} try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} $("bSpeak").classList.remove("on"); }
@@ -643,6 +647,7 @@ function drawSettings() {
   $("pieceOpts").innerHTML = Object.keys(PIECE_SETS.sets).map(k => `<button class="opt${S.pieces === k ? " on" : ""}" data-p="${k}" aria-label="${PIECE_SETS.names[k]} pieces" style="background:var(--sqL) center/80% no-repeat url('${PIECE_SETS.sets[k].wn}')"><small>${PIECE_SETS.names[k]}</small></button>`).join("");
   $("boardOpts").innerHTML = Object.keys(BOARDS).map(k => `<button class="opt${S.board === k ? " on" : ""}" data-b="${k}" aria-label="${BOARDS[k][2]} board" style="background:repeating-conic-gradient(${BOARDS[k][1]} 0 25%,${BOARDS[k][0]} 0 50%) 0 0/50% 50%"><small>${BOARDS[k][2]}</small></button>`).join("");
   $("coachName").value = S.name; $("auto").checked = S.auto; $("sound").checked = S.sound; $("arrowsOn").checked = S.arrows;
+  $("vol").value = S.vol; $("volTxt").textContent = Math.round(S.vol * 100) + "%";
   $("rate").value = S.rate; $("rateTxt").textContent = (+S.rate).toFixed(2) + "×"; $("me").value = S.me;
   $("depthSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.d === +S.depth));
   fillVoices();
@@ -656,6 +661,8 @@ $("auto").onchange = e => { S.auto = e.target.checked; save(); if (!S.auto) stop
 $("sound").onchange = e => { S.sound = e.target.checked; save(); };
 $("arrowsOn").onchange = e => { S.arrows = e.target.checked; save(); drawBoard(); };
 $("rate").oninput = e => { S.rate = +e.target.value; $("rateTxt").textContent = S.rate.toFixed(2) + "×"; save(); };
+$("vol").oninput = e => { S.vol = +e.target.value; $("volTxt").textContent = Math.round(S.vol * 100) + "%"; if (master) master.gain.value = S.vol; save(); };
+$("vol").onchange = () => { sound({ flags: "n", san: "e4" }); };
 $("voice").onchange = e => { S.voice = e.target.value; save(); speak(`Hi, I'm ${S.name || "your coach"}.`); };
 $("me").onchange = e => { S.me = e.target.value.trim(); save(); };
 $("upload").onchange = e => {
